@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>User Management</title>
+<style>
+    :root {
+        --ocean-light: #c7e9ff;
+        --ocean-mid: #5ab4ff;
+        --ocean-dark: #005f99;
+        --ocean-deep: #003f66;
+        --ocean-glass: rgba(255, 255, 255, 0.35);
+        --white: #ffffff;
+        --text: #01324a;
+    }
+
+    body {
+        font-family: Poppins, Arial, sans-serif;
+        background: linear-gradient(180deg, #aee6ff, #57b9ff, #006bb3);
+        padding: 40px;
+        color: var(--text);
+        position: relative;
+        overflow-x: hidden;
+    }
+
+    /* Floating bubble animations */
+    body::before, body::after {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.18);
+        animation: rise 8s infinite ease-in;
+    }
+
+    body::before {
+        width: 120px;
+        height: 120px;
+        left: 10%;
+        bottom: -150px;
+    }
+
+    body::after {
+        width: 90px;
+        height: 90px;
+        left: 70%;
+        bottom: -120px;
+        animation-duration: 10s;
+    }
+
+    @keyframes rise {
+        0% { transform: translateY(0px); opacity: 0.5; }
+        100% { transform: translateY(-100vh); opacity: 0; }
+    }
+
+    h2 {
+        text-align: center;
+        font-size: 32px;
+        color: var(--white);
+        text-shadow: 0px 0px 10px rgba(0,0,0,0.5);
+        margin-bottom: 30px;
+        letter-spacing: 2px;
+    }
+
+    /* Inputs and Selects */
+    select, input, button {
+        padding: 12px 16px;
+        border-radius: 10px;
+        border: 1px solid var(--ocean-mid);
+        outline: none;
+        margin-right: 10px;
+        margin-top: 10px;
+        font-size: 15px;
+        background: var(--ocean-light);
+        transition: 0.2s ease;
+    }
+
+    input:focus, select:focus {
+        border-color: var(--ocean-dark);
+        box-shadow: 0 0 6px var(--ocean-dark);
+    }
+
+    /* Buttons */
+    button {
+        background: var(--ocean-mid);
+        color: var(--white);
+        cursor: pointer;
+        font-weight: bold;
+        transition: 0.25s ease;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    button:hover {
+        background: var(--ocean-dark);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        transform: translateY(-2px);
+    }
+
+    /* Table with glass effect */
+    table {
+        width: 100%;
+        backdrop-filter: blur(12px);
+        background: var(--ocean-glass);
+        border-radius: 16px;
+        overflow: hidden;
+        margin-top: 30px;
+        border: 1px solid rgba(255,255,255,0.4);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+        animation: fade-in 0.6s ease;
+    }
+
+    @keyframes fade-in {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    th {
+        background: linear-gradient(90deg, var(--ocean-mid), var(--ocean-dark));
+        color: var(--white);
+        padding: 14px;
+        font-size: 16px;
+        letter-spacing: 1px;
+    }
+
+    td {
+        padding: 14px;
+        color: var(--white);
+        border-bottom: 1px solid rgba(255,255,255,0.2);
+    }
+
+    tr:hover {
+        background: rgba(255,255,255,0.18);
+    }
+
+    /* Pagination */
+    .pagination {
+        margin-top: 25px;
+        font-size: 18px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: center;
+        color: var(--white);
+        text-shadow: 0 0 4px rgba(0,0,0,0.4);
+    }
+
+    /* Form title */
+    h3 {
+        margin-top: 40px;
+        color: var(--white);
+        font-size: 22px;
+        text-shadow: 0 0 6px rgba(0,0,0,0.4);
+    }
+
+    input[type="text"] {
+        width: 260px;
+    }
+</style>
+
+
+</head>
+<body>
+
+<h2>User CRUD Dashboard</h2>
+
+<select id="sortField">
+    <option value="id">ID</option>
+    <option value="name">Name</option>
+</select>
+
+<select id="sortDir">
+    <option value="asc">Ascending</option>
+    <option value="desc">Descending</option>
+</select>
+
+<button onclick="loadUsers()">Sort</button>
+
+<table>
+    <thead>
+        <tr><th>ID</th><th>Name</th><th>Actions</th></tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+</table>
+
+<button onclick="prevPage()">Prev</button>
+<span id="pageinfo"></span>
+<button onclick="nextPage()">Next</button>
+
+<h3>Add / Update User</h3>
+<input type="hidden" id="id">
+<input type="text" id="name" placeholder="Enter name">
+<button onclick="saveUser()">Save</button>
+
+<script>
+const API = "http://localhost:8080/api/users";
+let page = 0;
+let size = 5;
+
+function loadUsers() {
+    let field = document.getElementById("sortField").value;
+    let dir = document.getElementById("sortDir").value;
+
+    fetch(`${API}?page=${page}&size=${size}&sortField=${field}&sortDir=${dir}`)
+        .then(r => r.json())
+        .then(d => {
+            document.getElementById("tbody").innerHTML = 
+                d.content.map(u =>
+                    `<tr>
+                        <td>${u.id}</td>
+                        <td>${u.name}</td>
+                        <td>
+                            <button onclick="editUser(${u.id},'${u.name}')">Edit</button>
+                            <button onclick="delUser(${u.id})">Delete</button>
+                        </td>
+                    </tr>`
+                ).join("");
+
+            document.getElementById("pageinfo").innerText = 
+                `Page ${page+1} of ${d.totalPages}`;
+        });
+}
+
+function nextPage(){ page++; loadUsers(); }
+function prevPage(){ if(page>0) page--; loadUsers(); }
+
+function editUser(id,name){
+    document.getElementById("id").value=id;
+    document.getElementById("name").value=name;
+}
+
+function saveUser(){
+    let id = document.getElementById("id").value;
+    let name = document.getElementById("name").value;
+
+    let method = id ? "PUT" : "POST";
+    let url = id ? `${API}/${id}` : API;
+
+    fetch(url, {
+        method: method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({name})
+    }).then(loadUsers);
+}
+
+function delUser(id){
+    fetch(`${API}/${id}`, { method:"DELETE" }).then(loadUsers);
+}
+
+loadUsers();
+</script>
+
+</body>
+</html>
